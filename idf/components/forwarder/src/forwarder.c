@@ -101,6 +101,28 @@ static void handle_admin_command(const char *sender, const char *text)
         esp_restart();
     }
 
+    if (util_equals_ci(cmd, "CALLON")) {
+        app_config_t *cfg = config_lock();
+        cfg->call_notify = true;
+        config_save_locked();
+        config_unlock();
+        log_line("已开启来电提醒");
+        notify_system("来电提醒已开启", "收到 CALLON 命令，来电提醒已开启。");
+        notify_drain(15000);
+        return;
+    }
+
+    if (util_equals_ci(cmd, "CALLOFF")) {
+        app_config_t *cfg = config_lock();
+        cfg->call_notify = false;
+        config_save_locked();
+        config_unlock();
+        log_line("已关闭来电提醒");
+        notify_system("来电提醒已关闭", "收到 CALLOFF 命令，来电提醒已关闭。");
+        notify_drain(15000);
+        return;
+    }
+
     log_line("未知命令: %s", cmd);
 }
 
@@ -157,6 +179,24 @@ static void on_sms_complete(const char *sender, const char *text, const char *ti
     }
 }
 
+static void on_call_event(const char *number)
+{
+    app_config_t *cfg = config_lock();
+    bool enabled = cfg->call_notify;
+    config_unlock();
+
+    if (!enabled) {
+        log_line("来电提醒已关闭，忽略来电：%s", number[0] ? number : "未知号码");
+        return;
+    }
+
+    const char *num = number[0] ? number : "未知号码";
+    log_line("来电提醒：号码 %s", num);
+    char body[96];
+    snprintf(body, sizeof(body), "来电号码：%s", num);
+    notify_system("来电提醒", body);
+}
+
 void forwarder_init(void)
 {
     s_queue = xQueueCreate(FWD_QUEUE_DEPTH, sizeof(sms_event_t));
@@ -166,6 +206,7 @@ void forwarder_init(void)
     }
     xTaskCreate(forwarder_task, "forwarder", 6144, NULL, 3, NULL);
     sms_assembler_init(on_sms_complete);
+    modem_set_call_handler(on_call_event);
     log_line("短信转发策略已就绪");
 }
 
