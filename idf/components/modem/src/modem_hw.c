@@ -1,62 +1,22 @@
-#include "modem/modem_hw.h"
+/**
+ * @file modem_hw.h
+ * @brief 模组电源（EN 引脚）与板载 LED 控制。
+ */
+#pragma once
 
-#include "core/board.h"
-#include "core/log.h"
-#include "driver/gpio.h"
-#include "freertos/FreeRTOS.h"
-#include "freertos/task.h"
+#include <stdbool.h>
+#include <stdint.h>
 
-void modem_hw_init(void)
-{
-    gpio_config_t en = {
-        .pin_bit_mask = 1ULL << BOARD_MODEM_EN_GPIO,
-        .mode = GPIO_MODE_OUTPUT,
-        .pull_up_en = GPIO_PULLUP_DISABLE,
-        .pull_down_en = GPIO_PULLDOWN_DISABLE,
-        .intr_type = GPIO_INTR_DISABLE,
-    };
-    gpio_config(&en);
+void modem_hw_init(void);
 
-    gpio_config_t led = {
-        .pin_bit_mask = 1ULL << BOARD_LED_GPIO,
-        .mode = GPIO_MODE_OUTPUT,
-        .pull_up_en = GPIO_PULLUP_DISABLE,
-        .pull_down_en = GPIO_PULLDOWN_DISABLE,
-        .intr_type = GPIO_INTR_DISABLE,
-    };
-    gpio_config(&led);
-    led_set(false);
-}
+/** 断电（EN 拉低）。 */
+void modem_power_off(void);
+/** 上电（EN 拉高）。 */
+void modem_power_on(void);
+/** 断电 1.2s 再上电，等待 6s 让模组完成启动。 */
+void modem_power_cycle(void);
 
-void modem_power_off(void)
-{
-    gpio_set_level(BOARD_MODEM_EN_GPIO, BOARD_MODEM_EN_OFF);
-}
-
-void modem_power_on(void)
-{
-    gpio_set_level(BOARD_MODEM_EN_GPIO, BOARD_MODEM_EN_ON);
-}
-
-void modem_power_cycle(void)
-{
-    log_line("EN 拉低：关闭模组");
-    modem_power_off();
-    vTaskDelay(pdMS_TO_TICKS(1200));
-    log_line("EN 拉高：开启模组，等待启动完成");
-    modem_power_on();
-    vTaskDelay(pdMS_TO_TICKS(6000));
-}
-
-void led_set(bool on)
-{
-    gpio_set_level(BOARD_LED_GPIO, on ? BOARD_LED_ON : BOARD_LED_OFF);
-}
-
-void led_blink(uint32_t gap_ms)
-{
-    led_set(true);
-    vTaskDelay(pdMS_TO_TICKS(50));
-    led_set(false);
-    vTaskDelay(pdMS_TO_TICKS(gap_ms));
-}
+void led_set(bool on);
+void led_blink(uint32_t gap_ms);
+/** 读取配置并立即应用指示灯状态（总开关 + 夜间定时关灯）。 */
+void led_apply_config(void);
