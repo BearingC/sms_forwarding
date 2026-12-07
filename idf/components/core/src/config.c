@@ -85,6 +85,10 @@ static void load_all(void)
     s_config.mail_enabled = (mail_en != 0);
     load_str("adminPhone", s_config.admin_phone, sizeof(s_config.admin_phone), "");
     load_str("selfPhone", s_config.self_phone, sizeof(s_config.self_phone), "");
+    /* 来电提醒开关：新键 callNotify；老配置没有该键，缺省开启 */
+    uint8_t call_notify = 1;
+    nvs_get_u8(s_nvs, "callNotify", &call_notify);
+    s_config.call_notify = (call_notify != 0);
     load_str("webUser", s_config.web_user, sizeof(s_config.web_user), DEFAULT_WEB_USER);
     load_str("webPass", s_config.web_pass, sizeof(s_config.web_pass), DEFAULT_WEB_PASS);
     load_str("numBlkList", s_config.blacklist, sizeof(s_config.blacklist), "");
@@ -176,6 +180,7 @@ void config_init(void)
         s_config.mail_enabled = true;
         s_config.operator_mode = OPERATOR_MODE_AUTO;
         s_config.operator_act = OPERATOR_ACT_DEFAULT;
+        s_config.call_notify = true;
         s_config.channel_count = PUSH_CHANNEL_DEFAULT;
         s_config.channels = calloc(PUSH_CHANNEL_DEFAULT, sizeof(push_channel_t));
         for (int i = 0; i < s_config.channel_count; i++) {
@@ -217,6 +222,7 @@ void config_save_locked(void)
     nvs_set_u8(s_nvs, "mailEnable", s_config.mail_enabled ? 1 : 0);
     nvs_set_str(s_nvs, "adminPhone", s_config.admin_phone);
     nvs_set_str(s_nvs, "selfPhone", s_config.self_phone);
+    nvs_set_u8(s_nvs, "callNotify", s_config.call_notify ? 1 : 0);
     nvs_set_str(s_nvs, "webUser", s_config.web_user);
     nvs_set_str(s_nvs, "webPass", s_config.web_pass);
     nvs_set_str(s_nvs, "numBlkList", s_config.blacklist);
