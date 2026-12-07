@@ -80,24 +80,40 @@ static bool looks_like_pdu(const char *line)
     return n >= 20 && (n % 2) == 0 && util_is_hex_string(line);
 }
 
-/** 从 +CLIP: "号码",... 提取第一个引号内的号码。 */
+/** 从 +CLIP: "号码",... 提取号码；兼容带引号和不带引号两种格式。 */
 static void parse_clip_number(const char *line, char *out, size_t cap)
 {
     out[0] = '\0';
     const char *q1 = strchr(line, '"');
-    if (!q1) {
+    if (q1) {
+        const char *q2 = strchr(q1 + 1, '"');
+        if (q2 && q2 > q1 + 1) {
+            size_t n = (size_t)(q2 - q1 - 1);
+            if (n >= cap) {
+                n = cap - 1;
+            }
+            memcpy(out, q1 + 1, n);
+            out[n] = '\0';
+        }
+        return; /* 有引号：无论号码是否为空都到此为止 */
+    }
+    /* 不带引号的格式：+CLIP: 13800138000,129,... */
+    const char *colon = strchr(line, ':');
+    if (!colon) {
         return;
     }
-    const char *q2 = strchr(q1 + 1, '"');
-    if (!q2 || q2 == q1 + 1) {
-        return;
+    const char *p = colon + 1;
+    while (*p == ' ') {
+        p++;
     }
-    size_t n = (size_t)(q2 - q1 - 1);
-    if (n >= cap) {
-        n = cap - 1;
+    char tmp[64];
+    size_t n = 0;
+    while (*p && *p != ',' && n + 1 < sizeof(tmp)) {
+        tmp[n++] = *p++;
     }
-    memcpy(out, q1 + 1, n);
-    out[n] = '\0';
+    tmp[n] = '\0';
+    util_trim(tmp);
+    snprintf(out, cap, "%s", tmp);
 }
 
 /** 是否是合法号码：以数字或 + 开头，其余全为数字（"P" 等隐藏标记判为无效）。 */
@@ -220,10 +236,12 @@ static void handle_urc(const char *line)
 
     /* ---- 来电 URC：+CLIP 报号码，RING 表示振铃，NO CARRIER 表示结束 ---- */
     if (util_starts_with(line, "+CLIP:")) {
+        log_line("来电原始上报(CLIP): %s", line);
         parse_clip_number(line, s_call_number, sizeof(s_call_number));
         if (!call_number_valid(s_call_number)) {
             s_call_number[0] = '\0';
         }
+        log_line("解析出来电号码: [%s]", s_call_number);
         s_call_active = true;
         if (!s_call_notified) {
             s_call_notified = true;
@@ -237,6 +255,7 @@ static void handle_urc(const char *line)
             s_call_notified = false;
             s_call_number[0] = '\0';
             s_call_ring_start_us = esp_timer_get_time();
+            log_line("来电原始上报(首次 RING): %s", line);
         }
         if (!s_call_notified && s_call_number[0] == '\0' &&
             esp_timer_get_time() - s_call_ring_start_us > CALL_UNKNOWN_GRACE_US) {
