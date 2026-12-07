@@ -18,3 +18,5 @@ void modem_power_cycle(void);
 
 void led_set(bool on);
 void led_blink(uint32_t gap_ms);
+/** 读取配置并立即应用指示灯状态（总开关 + 夜间定时关灯）。 */
+void led_apply_config(void);
