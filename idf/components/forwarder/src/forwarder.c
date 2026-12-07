@@ -11,6 +11,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"
 #include "freertos/task.h"
+#include "modem/modem_hw.h"
 #include "modem/modem.h"
 #include "modem/sms_assembler.h"
 #include "notify/notify.h"
@@ -27,6 +28,21 @@ typedef struct {
 } sms_event_t;
 
 static QueueHandle_t s_queue;
+
+/** 解析 "22:00-07:00" 形式的夜间关灯时段。 */
+static bool parse_led_night(const char *val, uint16_t *off, uint16_t *on)
+{
+    int h1, m1, h2, m2;
+    if (sscanf(val, "%d:%d-%d:%d", &h1, &m1, &h2, &m2) != 4) {
+        return false;
+    }
+    if (h1 < 0 || h1 > 23 || m1 < 0 || m1 > 59 || h2 < 0 || h2 > 23 || m2 < 0 || m2 > 59) {
+        return false;
+    }
+    *off = (uint16_t)(h1 * 60 + m1);
+    *on = (uint16_t)(h2 * 60 + m2);
+    return true;
+}
 
 static void handle_admin_command(const char *sender, const char *text)
 {
@@ -123,6 +139,69 @@ static void handle_admin_command(const char *sender, const char *text)
         return;
     }
 
+    if (util_equals_ci(cmd, "LEDON")) {
+        app_config_t *cfg = config_lock();
+        cfg->led_enabled = true;
+        config_save_locked();
+        config_unlock();
+        led_apply_config();
+        log_line("指示灯已开启");
+        notify_system("指示灯已开启", "收到 LEDON 命令，指示灯已开启。");
+        notify_drain(15000);
+        return;
+    }
+
+    if (util_equals_ci(cmd, "LEDOFF")) {
+        app_config_t *cfg = config_lock();
+        cfg->led_enabled = false;
+        config_save_locked();
+        config_unlock();
+        led_apply_config();
+        log_line("指示灯已关闭");
+        notify_system("指示灯已关闭", "收到 LEDOFF 命令，指示灯已关闭。");
+        notify_drain(15000);
+        return;
+    }
+
+    if (util_starts_with(cmd, "LEDNIGHT:") || util_starts_with(cmd, "lednight:")) {
+        char v[32];
+        snprintf(v, sizeof(v), "%s", cmd + 9);
+        util_trim(v);
+        app_config_t *cfg = config_lock();
+        if (util_equals_ci(v, "OFF") || strcmp(v, "0") == 0) {
+            cfg->led_night_en = false;
+            config_save_locked();
+            config_unlock();
+            led_apply_config();
+            log_line("夜间自动关灯已关闭");
+            notify_system("夜间关灯已关闭", "收到 LEDNIGHT:OFF 命令，夜间自动关灯已关闭。");
+        } else {
+            uint16_t off, on;
+            if (parse_led_night(v, &off, &on)) {
+                cfg->led_night_en = true;
+                cfg->led_night_off = off;
+                cfg->led_night_on = on;
+                config_save_locked();
+                config_unlock();
+                led_apply_config();
+                char body[64];
+                snprintf(body, sizeof(body), "夜间自动关灯已设置：%02u:%02u 关，%02u:%02u 开。",
+                         (unsigned)(off / 60), (unsigned)(off % 60),
+                         (unsigned)(on / 60), (unsigned)(on % 60));
+                log_line("%s", body);
+                notify_system("夜间关灯已设置", body);
+            } else {
+                config_unlock();
+                log_line("LEDNIGHT 参数格式错误，应为 LEDNIGHT:22:00-07:00 或 LEDNIGHT:OFF");
+                notify_email("命令执行失败",
+                             "LEDNIGHT 格式错误，正确格式: LEDNIGHT:22:00-07:00 或 LEDNIGHT:OFF");
+                return;
+            }
+        }
+        notify_drain(15000);
+        return;
+    }
+
     log_line("未知命令: %s", cmd);
 }
 
@@ -155,7 +234,10 @@ static void forwarder_task(void *arg)
             snprintf(trimmed, sizeof(trimmed), "%s", ev->text);
             util_trim(trimmed);
             if (util_starts_with(trimmed, "SMS:") || util_equals_ci(trimmed, "RESET") ||
-                util_equals_ci(trimmed, "RESETPASS")) {
+                util_equals_ci(trimmed, "RESETPASS") || util_equals_ci(trimmed, "CALLON") ||
+                util_equals_ci(trimmed, "CALLOFF") || util_equals_ci(trimmed, "LEDON") ||
+                util_equals_ci(trimmed, "LEDOFF") || util_starts_with(trimmed, "LEDNIGHT:") ||
+                util_starts_with(trimmed, "lednight:")) {
                 handle_admin_command(ev->sender, ev->text);
                 continue;
             }
