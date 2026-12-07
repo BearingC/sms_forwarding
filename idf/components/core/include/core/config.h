@@ -63,6 +63,11 @@ typedef struct {
     char self_phone[24];
     /* 来电提醒：开启后检测到 SIM 卡来电时，向邮件与已启用推送通道发送提醒 */
     bool call_notify;
+    /* 指示灯：总开关 + 可选的夜间自动关灯时段（时间为一天内的分钟数 0..1439） */
+    bool led_enabled;       /* false = 指示灯永远熄灭 */
+    bool led_night_en;      /* true = 启用夜间自动关灯 */
+    uint16_t led_night_off; /* 关灯时刻（分钟），默认 22:00 = 1320 */
+    uint16_t led_night_on;  /* 开灯时刻（分钟），默认 07:00 = 420 */
     push_channel_t *channels; /* 动态通道数组（堆上分配） */
     int channel_count;
     char web_user[CFG_SMALL_LEN];
