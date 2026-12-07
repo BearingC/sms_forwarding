@@ -89,6 +89,19 @@ static void load_all(void)
     uint8_t call_notify = 1;
     nvs_get_u8(s_nvs, "callNotify", &call_notify);
     s_config.call_notify = (call_notify != 0);
+    /* 指示灯：新键 ledEnable / ledNightEn / ledNightOff / ledNightOn；老配置缺省：启用、不夜间关灯 */
+    uint8_t led_en = 1;
+    nvs_get_u8(s_nvs, "ledEnable", &led_en);
+    s_config.led_enabled = (led_en != 0);
+    uint8_t led_night = 0;
+    nvs_get_u8(s_nvs, "ledNightEn", &led_night);
+    s_config.led_night_en = (led_night != 0);
+    uint16_t led_off = 22 * 60;
+    nvs_get_u16(s_nvs, "ledNightOff", &led_off);
+    s_config.led_night_off = led_off;
+    uint16_t led_on = 7 * 60;
+    nvs_get_u16(s_nvs, "ledNightOn", &led_on);
+    s_config.led_night_on = led_on;
     load_str("webUser", s_config.web_user, sizeof(s_config.web_user), DEFAULT_WEB_USER);
     load_str("webPass", s_config.web_pass, sizeof(s_config.web_pass), DEFAULT_WEB_PASS);
     load_str("numBlkList", s_config.blacklist, sizeof(s_config.blacklist), "");
@@ -181,6 +194,10 @@ void config_init(void)
         s_config.operator_mode = OPERATOR_MODE_AUTO;
         s_config.operator_act = OPERATOR_ACT_DEFAULT;
         s_config.call_notify = true;
+        s_config.led_enabled = true;
+        s_config.led_night_en = false;
+        s_config.led_night_off = 22 * 60;
+        s_config.led_night_on = 7 * 60;
         s_config.channel_count = PUSH_CHANNEL_DEFAULT;
         s_config.channels = calloc(PUSH_CHANNEL_DEFAULT, sizeof(push_channel_t));
         for (int i = 0; i < s_config.channel_count; i++) {
@@ -223,6 +240,10 @@ void config_save_locked(void)
     nvs_set_str(s_nvs, "adminPhone", s_config.admin_phone);
     nvs_set_str(s_nvs, "selfPhone", s_config.self_phone);
     nvs_set_u8(s_nvs, "callNotify", s_config.call_notify ? 1 : 0);
+    nvs_set_u8(s_nvs, "ledEnable", s_config.led_enabled ? 1 : 0);
+    nvs_set_u8(s_nvs, "ledNightEn", s_config.led_night_en ? 1 : 0);
+    nvs_set_u16(s_nvs, "ledNightOff", s_config.led_night_off);
+    nvs_set_u16(s_nvs, "ledNightOn", s_config.led_night_on);
     nvs_set_str(s_nvs, "webUser", s_config.web_user);
     nvs_set_str(s_nvs, "webPass", s_config.web_pass);
     nvs_set_str(s_nvs, "numBlkList", s_config.blacklist);
