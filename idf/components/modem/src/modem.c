@@ -133,6 +133,50 @@ static bool call_number_valid(const char *s)
     return true;
 }
 
+/** 从 +CLCC: <idx>,<dir>,<stat>,<mode>,<mpty>,"<号码>",<type>,... 取第 6 个字段的号码。 */
+static bool parse_clcc_number(const char *line, char *out, size_t cap)
+{
+    out[0] = '\0';
+    const char *colon = strchr(line, ':');
+    if (!colon) {
+        return false;
+    }
+    const char *p = colon + 1;
+    for (int i = 0; i < 5; i++) {
+        p = strchr(p, ',');
+        if (!p) {
+            return false;
+        }
+        p++;
+    }
+    while (*p == ' ') {
+        p++;
+    }
+    if (*p == '"') {
+        p++;
+        const char *q = strchr(p, '"');
+        if (!q) {
+            return false;
+        }
+        size_t n = (size_t)(q - p);
+        if (n >= cap) {
+            n = cap - 1;
+        }
+        memcpy(out, p, n);
+        out[n] = '\0';
+    } else {
+        const char *q = strchr(p, ',');
+        size_t n = q ? (size_t)(q - p) : strlen(p);
+        if (n >= cap) {
+            n = cap - 1;
+        }
+        memcpy(out, p, n);
+        out[n] = '\0';
+        util_trim(out);
+    }
+    return out[0] != '\0';
+}
+
 static void fire_call(void)
 {
     if (s_call_cb) {
@@ -246,6 +290,20 @@ static void handle_urc(const char *line)
         if (!s_call_notified) {
             s_call_notified = true;
             fire_call();
+        }
+        return;
+    }
+    /* 有些模组（如 ML307）用 +CLCC 上报当前通话，号码在第 6 个字段 */
+    if (util_starts_with(line, "+CLCC:")) {
+        log_line("来电原始上报(CLCC): %s", line);
+        char num[32];
+        if (parse_clcc_number(line, num, sizeof(num)) && call_number_valid(num)) {
+            snprintf(s_call_number, sizeof(s_call_number), "%s", num);
+            s_call_active = true;
+            if (!s_call_notified) {
+                s_call_notified = true;
+                fire_call();
+            }
         }
         return;
     }
