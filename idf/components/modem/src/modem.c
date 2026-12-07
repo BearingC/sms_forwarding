@@ -64,11 +64,64 @@ static int s_pdu_wait_lines;  /* +CMT 之后夹进来的非 PDU 行数 */
 static int64_t s_pdu_wait_ms; /* 开始等 PDU 的时刻 */
 static int s_last_urc_stat = -1;
 
+/* ---- URC：来电（RING / +CLIP / NO CARRIER）---- */
+#define CALL_UNKNOWN_GRACE_US (3000LL * 1000) /* RING 后等 CLIP 号码的最长时间 */
+
+static modem_call_cb_t s_call_cb;
+static bool s_call_active;           /* 当前有一通来电正在振铃 */
+static bool s_call_notified;         /* 本通来电是否已发过提醒 */
+static char s_call_number[32];       /* +CLIP 去引号后的号码，空串=未知/隐藏 */
+static int64_t s_call_ring_start_us; /* 首个 RING 时刻，用于「未取到号码」的宽限 */
+
 /** PDU 是纯十六进制、够长；用来和夹在中间的 AT 应答区分开 */
 static bool looks_like_pdu(const char *line)
 {
     size_t n = strlen(line);
     return n >= 20 && (n % 2) == 0 && util_is_hex_string(line);
+}
+
+/** 从 +CLIP: "号码",... 提取第一个引号内的号码。 */
+static void parse_clip_number(const char *line, char *out, size_t cap)
+{
+    out[0] = '\0';
+    const char *q1 = strchr(line, '"');
+    if (!q1) {
+        return;
+    }
+    const char *q2 = strchr(q1 + 1, '"');
+    if (!q2 || q2 == q1 + 1) {
+        return;
+    }
+    size_t n = (size_t)(q2 - q1 - 1);
+    if (n >= cap) {
+        n = cap - 1;
+    }
+    memcpy(out, q1 + 1, n);
+    out[n] = '\0';
+}
+
+/** 是否是合法号码：以数字或 + 开头，其余全为数字（"P" 等隐藏标记判为无效）。 */
+static bool call_number_valid(const char *s)
+{
+    if (!s[0]) {
+        return false;
+    }
+    if (s[0] != '+' && !(s[0] >= '0' && s[0] <= '9')) {
+        return false;
+    }
+    for (const char *p = s + 1; *p; p++) {
+        if (*p < '0' || *p > '9') {
+            return false;
+        }
+    }
+    return true;
+}
+
+static void fire_call(void)
+{
+    if (s_call_cb) {
+        s_call_cb(s_call_number);
+    }
 }
 
 static void handle_urc(const char *line)
@@ -162,6 +215,44 @@ static void handle_urc(const char *line)
             s_last_urc_stat = stat;
             log_line("模组注册状态变化: %s", line);
         }
+        return;
+    }
+
+    /* ---- 来电 URC：+CLIP 报号码，RING 表示振铃，NO CARRIER 表示结束 ---- */
+    if (util_starts_with(line, "+CLIP:")) {
+        parse_clip_number(line, s_call_number, sizeof(s_call_number));
+        if (!call_number_valid(s_call_number)) {
+            s_call_number[0] = '\0';
+        }
+        s_call_active = true;
+        if (!s_call_notified) {
+            s_call_notified = true;
+            fire_call();
+        }
+        return;
+    }
+    if (util_starts_with(line, "RING")) {
+        if (!s_call_active) {
+            s_call_active = true;
+            s_call_notified = false;
+            s_call_number[0] = '\0';
+            s_call_ring_start_us = esp_timer_get_time();
+        }
+        if (!s_call_notified && s_call_number[0] == '\0' &&
+            esp_timer_get_time() - s_call_ring_start_us > CALL_UNKNOWN_GRACE_US) {
+            s_call_notified = true;
+            fire_call();
+        }
+        return;
+    }
+    if (util_starts_with(line, "NO CARRIER")) {
+        if (s_call_active && !s_call_notified) {
+            s_call_notified = true;
+            fire_call();
+        }
+        s_call_active = false;
+        s_call_notified = false;
+        s_call_number[0] = '\0';
         return;
     }
 
@@ -472,6 +563,9 @@ static void do_init(bool power_cycle)
     s_init_done = false;
     s_expect_pdu = false;
     sms_assembler_reset();
+    s_call_active = false;
+    s_call_notified = false;
+    s_call_number[0] = '\0';
 
     if (power_cycle) {
         modem_power_cycle();
@@ -537,6 +631,10 @@ static void do_init(bool power_cycle)
     at_command_ok("AT+CREG=2", 2000);
     at_command_ok("AT+CEREG=2", 2000);
     log_line("注册状态上报已开启（CREG=2 / CEREG=2）");
+
+    /* 开启来电显示：有来电时模组上报 +CLIP:<号码> 与 RING，供来电提醒使用 */
+    at_command_ok("AT+CLIP=1", 2000);
+    log_line("来电显示已开启（CLIP=1）");
 
     /* 先设 APN 再选网：选网命令可能阻塞到注册完成，APN 提前下发更稳妥 */
     apply_apn();
@@ -840,6 +938,11 @@ bool modem_init_done(void)
 void modem_set_ready(bool ready)
 {
     s_ready = ready;
+}
+
+void modem_set_call_handler(modem_call_cb_t cb)
+{
+    s_call_cb = cb;
 }
 
 static int s_busy_count;
