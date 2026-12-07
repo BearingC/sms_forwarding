@@ -87,6 +87,12 @@ typedef void (*modem_net_cb_t)(modem_net_event_t ev, const char *detail);
  */
 void modem_set_net_event_handler(modem_net_cb_t cb);
 
+/* ---- 来电事件（RING / +CLIP）---- */
+/** 来电回调：检测到来电时回调一次；number 为去引号后的号码，隐藏/未获取到时为空串。 */
+typedef void (*modem_call_cb_t)(const char *number);
+/** 注册来电回调（forwarder 用它做来电提醒推送）。 */
+void modem_set_call_handler(modem_call_cb_t cb);
+
 const char *modem_model(void);
 
 /** 发送短信（阻塞，直到模组返回 OK/ERROR 或超时）。 */
