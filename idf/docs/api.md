@@ -31,8 +31,8 @@ HTTP 服务本身不受影响，页面还能正常打开和刷新。
 | GET | `/`、`/tools`、`/sms` | 管理界面（单页，标签页切换） |
 | GET | `/favicon.ico` | 空响应，避免日志噪声 |
 
-单页内含 8 个标签页：概览、推送通道、设备、固件升级、保号发送（发短信 + Ping + HTTP 访问）、
-后台管理、日志（含 AT 指令）、关于项目。关于页为纯前端页面，
+单页内含 9 个标签页：消息（最近短信与来电）、概览、推送通道、设备、eSIM 管理、固件升级、
+保号发送（发短信 + Ping + HTTP 访问）、后台管理、日志（含 AT 指令）、关于项目。关于页为纯前端页面，
 展示项目开源地址（https://github.com/chenxuuu/sms_forwarding）、固件版本、设备型号与设备名，
 不新增后端接口。
 
@@ -101,6 +101,34 @@ HTTP 服务本身不受影响，页面还能正常打开和刷新。
 ### POST /save?json=1
 
 与 `/save` 相同，但返回 JSON 而不是跳转页，供前端 AJAX 使用（只更新请求里出现的字段）。
+
+### GET /inbox
+
+「消息」页的数据：最近收到的短信与来电。**内存环形缓冲，设备重启即清空**，不写 NVS，
+只保留最近 16 条短信 + 8 个来电，超出后淘汰最旧的。
+
+```json
+{"success":true,"unread":3,
+ "sms":[{"id":12,"from":"10086","text":"【中国移动】…","ts":1796683800,
+         "channels":2,"unread":true,"blocked":false,"cmd":false}],
+ "calls":[{"id":13,"number":"+8613800138000","ts":1796683000,
+           "unread":true,"alerted":true}]}
+```
+
+- `ts`：epoch 秒（设备时间，NTP 未同步时为 `0`）
+- `channels`：这条短信转发到的通道数（邮件算 1 个）；`blocked` = 被号码黑名单拦截；
+  `cmd` = 管理员远程命令（`SMS:`/`RESET`/`RESETPASS`/`CALLON`/`CALLOFF`）
+- `alerted`：来电时是否已推送提醒（取决于 `CALLON` / `CALLOFF`）
+- `id`：自增序号，网页用它标已读
+
+### POST /inbox
+
+`application/x-www-form-urlencoded`：
+
+| 字段 | 说明 |
+|---|---|
+| `action=read` | 标为已读；带 `id=N` 只标这一条，不带则全部标为已读 |
+| `action=clear` | 清空全部记录（不动配置） |
 
 ## 短信
 

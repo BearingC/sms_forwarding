@@ -34,8 +34,9 @@
 
 - `core`：无业务依赖，最底层；
 - `net` / `notify` / `modem`：各自独立，只依赖 `core`；
-- `forwarder`：依赖 `core` + `modem` + `notify`（唯一放业务策略的地方）；
-- `web`：依赖 `core` + `modem` + `notify` + `net` + `sched` + `ota` + `esim`；
+- `forwarder`：依赖 `core` + `modem` + `notify` + `inbox`（唯一放业务策略的地方）；
+- `inbox`：只依赖 `core`，纯内存环形缓冲（最近 16 条短信 + 8 个来电），给网页「消息」页读；
+- `web`：依赖 `core` + `modem` + `notify` + `net` + `sched` + `ota` + `esim` + `inbox`；
 - `ota`：依赖 `core` + `net` + `notify` + `app_update`，只负责写分区与回滚确认（版本检查在浏览器侧）；
 - `esim`：依赖 `core` + `modem`（借用 AT 串口），只负责 eUICC 的 ES10b/ES10c 与 APDU 透传；
 - `main`：只做装配与启动顺序编排。

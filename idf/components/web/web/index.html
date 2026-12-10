@@ -260,6 +260,43 @@ body.chan-dirty main{padding-bottom:150px}
 .seg button.on{color:#fff;background:linear-gradient(120deg,var(--pri),var(--pri2))}
 @media (max-width:520px){ .seg button{padding:6px 8px;font-size:11px} }
 
+/* ---------- 消息中心（最近短信 / 来电） ---------- */
+.msg{display:flex;gap:11px;padding:11px 8px;border-bottom:1px solid var(--line);cursor:pointer;align-items:flex-start;border-radius:12px;transition:background .18s}
+.msg:last-child{border-bottom:0}
+.msg:hover{background:var(--bg2)}
+.msg.unread{background:linear-gradient(90deg,hsl(var(--hue) 90% 60% / .10),transparent 62%)}
+.msg-av{width:38px;height:38px;flex:0 0 38px;border-radius:12px;display:grid;place-items:center;font-size:15px;color:#fff;
+  background:linear-gradient(140deg,var(--pri),var(--pri2))}
+.msg-av.miss{background:linear-gradient(140deg,#eb5757,#e07a5f)}
+.msg-body{flex:1;min-width:0}
+.msg-h{display:flex;align-items:center;gap:8px}
+.msg-h b{font-size:13.5px;font-weight:640;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.msg-h .udot{width:6px;height:6px;border-radius:50%;background:var(--pri);flex:0 0 6px}
+.msg-time{margin-left:auto;font-size:11px;color:var(--dim);white-space:nowrap;font-variant-numeric:tabular-nums}
+.msg-text{font-size:12.5px;color:var(--muted);margin-top:2px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.msg-chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.msg-chips .chip{padding:2px 8px;font-size:11px;cursor:default}
+.chip.ok{background:hsl(160 70% 45% / .14);color:var(--ok);border-color:transparent}
+.chip.err{background:hsl(0 75% 55% / .14);color:var(--err);border-color:transparent}
+.chip.warn{background:hsl(38 92% 55% / .16);color:var(--warn);border-color:transparent}
+.ib-input{background:var(--bg2);border:1px solid var(--line);border-radius:11px;padding:8px 12px;color:var(--text);font:inherit;font-size:12.5px;outline:none;width:170px}
+.ib-input:focus{border-color:var(--pri)}
+.ib-badge{position:absolute;right:9px;top:50%;transform:translateY(-50%);min-width:18px;height:18px;border-radius:999px;
+  background:var(--err);color:#fff;font-size:10.5px;font-weight:700;display:grid;place-items:center;padding:0 5px}
+.drawer-mask{position:fixed;inset:0;background:rgba(4,8,18,.46);opacity:0;pointer-events:none;transition:opacity .2s;z-index:60;backdrop-filter:blur(2px)}
+.drawer-mask.on{opacity:1;pointer-events:auto}
+.drawer{position:fixed;top:0;right:0;height:100%;width:min(420px,92vw);background:var(--surface-solid);border-left:1px solid var(--line);
+  box-shadow:var(--shadow);transform:translateX(103%);transition:transform .26s cubic-bezier(.2,.9,.3,1);z-index:61;display:flex;flex-direction:column}
+.drawer.on{transform:none}
+.drawer .dh{display:flex;align-items:center;gap:10px;padding:15px 18px;border-bottom:1px solid var(--line)}
+.drawer .dh .grow{flex:1;min-width:0}
+.drawer .dh b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.drawer .dh span{font-size:11.5px;color:var(--dim)}
+.drawer .db{padding:16px 18px;overflow:auto;flex:1}
+.drawer .dtxt{background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:11px 13px;font-size:13px;white-space:pre-wrap;word-break:break-word;line-height:1.75}
+.drawer table.kv{margin-top:12px}
+@media (max-width:640px){ .ib-input{width:100%} }
+
 </style>
 </head>
 <body>
@@ -326,6 +363,32 @@ body.chan-dirty main{padding-bottom:150px}
             </div>
           </div>
         </div>
+      </div>
+    </section>
+
+    <section class="page" id="p-inbox">
+      <div class="grid stats">
+        <div class="card"><div class="head">今日短信</div><div class="val" id="ibSms">--</div><div class="sub">内存保留最近 16 条</div></div>
+        <div class="card"><div class="head">今日来电</div><div class="val" id="ibCall">--</div><div class="sub">内存保留最近 8 个</div></div>
+        <div class="card"><div class="head">未读</div><div class="val" id="ibUnread">--</div><div class="sub">点开即标为已读</div></div>
+        <div class="card"><div class="head">记录总数</div><div class="val" id="ibTotal">--</div><div class="sub">设备重启后清空</div></div>
+      </div>
+
+      <div class="card" style="margin-top:14px">
+        <div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:10px">
+          <div class="seg" id="ibTabs">
+            <button type="button" data-tab="all" class="on">全部</button>
+            <button type="button" data-tab="sms">短信</button>
+            <button type="button" data-tab="call">来电</button>
+            <button type="button" data-tab="unread">未读</button>
+          </div>
+          <div class="row" style="gap:8px">
+            <input class="ib-input" id="ibSearch" placeholder="搜索号码或内容">
+            <button class="btn sm" id="ibReadAll">全部已读</button>
+            <button class="btn sm" id="ibClear">清空</button>
+          </div>
+        </div>
+        <div id="ibList" style="margin-top:10px"><div class="empty">加载中…</div></div>
       </div>
     </section>
 
@@ -775,6 +838,20 @@ body.chan-dirty main{padding-bottom:150px}
   <button class="btn sm ghost" id="pushDiscard">放弃修改</button>
   <button class="btn pri" id="pushSaveNow"><span class="spinner"></span>立即保存</button>
 </div>
+<div class="drawer-mask" id="ibMask"></div>
+<aside class="drawer" id="ibDrawer" aria-hidden="true">
+  <div class="dh">
+    <div class="msg-av" id="ibdAv">✉</div>
+    <div class="grow"><b id="ibdWho">--</b><span id="ibdWhen">--</span></div>
+    <button class="btn sm ghost" id="ibdClose">关闭</button>
+  </div>
+  <div class="db">
+    <div class="dtxt" id="ibdText">--</div>
+    <table class="kv" id="ibdKv"></table>
+    <div class="row" style="margin-top:14px"><button class="btn sm" id="ibdCopy">复制号码</button></div>
+  </div>
+</aside>
+
 <div id="modal"><div class="mcard"><h4 id="mTitle">确认</h4><p id="mBody"></p>
   <div class="row" style="justify-content:flex-end"><button class="btn" id="mNo">取消</button><button class="btn danger" id="mYes">确定</button></div>
 </div></div>
@@ -999,6 +1076,7 @@ jsQR 1.4.0 — https://github.com/cozmo/jsQR — Apache License 2.0
   var LS = window.localStorage;
   var PAGES = [
     { id:'overview', name:'概览', sub:'设备、网络与最近动态', hue:224 },
+    { id:'inbox', name:'消息', sub:'最近收到的短信与来电', hue:200 },
     { id:'push', name:'推送通道', sub:'邮件、推送通道与号码黑名单', hue:268 },
     { id:'device', name:'设备', sub:'选网、模组信息与维护', hue:186 },
     { id:'esim', name:'eSIM 管理', sub:'eSIM 配置列表、切换与导入', hue:158 },
@@ -1188,10 +1266,145 @@ jsQR 1.4.0 — https://github.com/cozmo/jsQR — Apache License 2.0
     if (location.hash !== '#' + page) history.replaceState(null, '', '#' + page);
     movePill();
     if (page === 'logs') { jumpToLogBottom(); refreshLogs(true); }
+    if (page === 'inbox') loadInbox();
     if (page === 'keepalive') { loadTasks(); }
     if (page === 'device') loadFlightState();
     if (page === 'esim') loadEsim();
     if (page === 'ota') loadOta();
+  }
+
+  /* ---------- 消息中心（最近短信 / 来电） ---------- */
+  var IB = { sms:[], calls:[], unread:0, tab:'all', q:'' };
+
+  function ibUp(el, cls){
+    while (el && el !== document) {
+      if (el.classList && el.classList.contains(cls)) return el;
+      el = el.parentNode;
+    }
+    return null;
+  }
+  function ibFmt(ts){
+    if (!ts) return '时间未同步';
+    var d = new Date(ts * 1000), n = new Date();
+    var hm = ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
+    if (d.toDateString() === n.toDateString()) return hm;
+    var y = new Date(n.getTime() - 86400000);
+    if (d.toDateString() === y.toDateString()) return '昨天 ' + hm;
+    return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + hm;
+  }
+  function ibMerge(){
+    var out = [];
+    (IB.sms || []).forEach(function(s){ out.push({ kind:'sms', key:'s' + s.id, s:s, ts:s.ts || 0 }); });
+    (IB.calls || []).forEach(function(c){ out.push({ kind:'call', key:'c' + c.id, c:c, ts:c.ts || 0 }); });
+    out.sort(function(a, b){ return b.ts - a.ts; });
+    return out;
+  }
+  function ibTitle(it){ return it.kind === 'sms' ? (it.s.from || '未知号码') : (it.c.number || '未知号码'); }
+  function ibSub(it){ return it.kind === 'sms' ? (it.s.text || '') : '来电'; }
+  function ibChips(it){
+    var out = [];
+    if (it.kind === 'sms'){
+      var s = it.s;
+      if (s.blocked) out.push('<span class="chip warn">黑名单拦截</span>');
+      else if (s.cmd) out.push('<span class="chip">远程命令</span>');
+      else if (s.channels > 0) out.push('<span class="chip ok">已转发 · ' + s.channels + ' 个通道</span>');
+      else out.push('<span class="chip err">未转发</span>');
+    } else {
+      out.push('<span class="chip ' + (it.c.alerted ? 'ok' : 'warn') + '">' + (it.c.alerted ? '已推送提醒' : '未推送提醒') + '</span>');
+      out.push('<span class="chip">来电</span>');
+    }
+    return '<div class="msg-chips">' + out.join('') + '</div>';
+  }
+  function ibVisible(){
+    var q = (IB.q || '').trim().toLowerCase();
+    return ibMerge().filter(function(it){
+      if (IB.tab === 'sms' && it.kind !== 'sms') return false;
+      if (IB.tab === 'call' && it.kind !== 'call') return false;
+      if (IB.tab === 'unread' && !(it.kind === 'sms' ? it.s.unread : it.c.unread)) return false;
+      if (!q) return true;
+      return (ibTitle(it) + ' ' + ibSub(it)).toLowerCase().indexOf(q) >= 0;
+    });
+  }
+  function ibBadge(){
+    var btn = document.querySelector('.nav-btn[data-page="inbox"]');
+    if (!btn) return;
+    var b = btn.querySelector('.ib-badge');
+    if (IB.unread > 0){
+      if (!b) { b = document.createElement('i'); b.className = 'ib-badge'; btn.appendChild(b); }
+      b.textContent = IB.unread > 99 ? '99+' : String(IB.unread);
+    } else if (b) {
+      b.parentNode.removeChild(b);
+    }
+  }
+  function renderInbox(){
+    var list = ibVisible(), host = $('ibList');
+    host.innerHTML = list.length ? list.map(function(it){
+      var unread = it.kind === 'sms' ? it.s.unread : it.c.unread;
+      return '<div class="msg' + (unread ? ' unread' : '') + '" data-key="' + it.key + '">' +
+        '<div class="msg-av' + (it.kind === 'call' ? ' miss' : '') + '">' + (it.kind === 'sms' ? '✉' : '☎') + '</div>' +
+        '<div class="msg-body">' +
+          '<div class="msg-h">' + (unread ? '<span class="udot"></span>' : '') +
+            '<b>' + esc(ibTitle(it)) + '</b>' +
+            '<span class="msg-time">' + esc(ibFmt(it.ts)) + '</span></div>' +
+          '<div class="msg-text">' + esc(ibSub(it)) + '</div>' + ibChips(it) +
+        '</div></div>';
+    }).join('') : '<div class="empty">暂无消息</div>';
+
+    var today = new Date();
+    today.setHours(0, 0, 0, 0);
+    var t0 = today.getTime() / 1000;
+    $('ibSms').textContent = IB.sms.filter(function(s){ return s.ts >= t0; }).length;
+    $('ibCall').textContent = IB.calls.filter(function(c){ return c.ts >= t0; }).length;
+    $('ibUnread').textContent = IB.unread;
+    $('ibTotal').textContent = IB.sms.length + IB.calls.length;
+    ibBadge();
+  }
+  function loadInbox(){
+    return api('/inbox').then(function(d){
+      if (!d || d.success === false) return;
+      IB.sms = d.sms || []; IB.calls = d.calls || []; IB.unread = d.unread || 0;
+      renderInbox();
+    }).catch(function(){});
+  }
+  function ibPost(body, silent){
+    return api('/inbox', { method:'POST', body: body }).then(function(r){
+      if (r && r.success) {
+        if (!silent) toast(r.message || '已更新', 'ok');
+        loadInbox();
+      } else if (!silent) {
+        toast((r && r.message) || '操作失败', 'err');
+      }
+    }).catch(function(){ if (!silent) toast('操作失败：网络错误', 'err'); });
+  }
+  function ibClose(){
+    $('ibMask').classList.remove('on');
+    $('ibDrawer').classList.remove('on');
+    $('ibDrawer').setAttribute('aria-hidden', 'true');
+  }
+  function ibOpen(key){
+    var it = ibMerge().filter(function(x){ return x.key === key; })[0];
+    if (!it) return;
+    var av = $('ibdAv');
+    av.className = 'msg-av' + (it.kind === 'call' ? ' miss' : '');
+    av.textContent = it.kind === 'sms' ? '✉' : '☎';
+    $('ibdWho').textContent = ibTitle(it);
+    $('ibdWhen').textContent = ibFmt(it.ts);
+    $('ibdText').textContent = it.kind === 'sms' ? (it.s.text || '（空短信）') : ('来电号码：' + (it.c.number || '未知'));
+    var rows = [];
+    if (it.kind === 'sms'){
+      rows.push(['转发状态', it.s.blocked ? '黑名单拦截' : it.s.cmd ? '远程命令' : (it.s.channels > 0 ? '已转发' : '未转发')]);
+      rows.push(['通道数量', String(it.s.channels || 0)]);
+    } else {
+      rows.push(['来电提醒', it.c.alerted ? '已推送' : '未推送']);
+    }
+    rows.push(['时间', ibFmt(it.ts)]);
+    $('ibdKv').innerHTML = rows.map(function(r){
+      return '<tr><td>' + esc(r[0]) + '</td><td>' + esc(r[1]) + '</td></tr>';
+    }).join('');
+    $('ibMask').classList.add('on');
+    $('ibDrawer').classList.add('on');
+    $('ibDrawer').setAttribute('aria-hidden', 'false');
+    if (it.kind === 'sms' && it.s.unread) ibPost('action=read&id=' + it.s.id, true);
   }
 
   /* ---------- 状态 ---------- */
@@ -2687,6 +2900,39 @@ jsQR 1.4.0 — https://github.com/cozmo/jsQR — Apache License 2.0
     ,'（要删先切到别的配置）。删除前需手动输入 ICCID 确认，删除后只能用激活码重新下载。 切换配置后模组会自动重启并重新注册网络（约 20 秒）。': ' (switch to another profile first). Deletion requires typing the ICCID, and a deleted profile can only be re-downloaded with its activation code. After switching, the modem restarts and re-registers (about 20 s).'
     ,'下载要用 GSMA SGP.22 的加密流程（连 SM-DP+ 的 TLS + 几十 KB 的加密安装包），单片机内存和算力都扛不住， 所以这一步交给电脑：仓库里的': 'Downloading a profile needs the GSMA SGP.22 secure flow (TLS to the SM-DP+ plus a tens-of-KB encrypted package), which is beyond the MCU, so this step runs on your PC: the'
     ,'把 lpac 的 APDU 转发到本机设备，效果和在网页上点一下一样。 装好': 'forwards lpac APDUs to this device, with the same effect as clicking in the web UI. Once'
+    /* ---- 消息中心 ---- */
+    ,'消息': 'Messages'
+    ,'最近收到的短信与来电': 'Recently received SMS and calls'
+    ,'今日短信': 'SMS today'
+    ,'今日来电': 'Calls today'
+    ,'记录总数': 'Records'
+    ,'内存保留最近 16 条': 'Last 16 SMS kept in RAM'
+    ,'内存保留最近 8 个': 'Last 8 calls kept in RAM'
+    ,'点开即标为已读': 'Open one to mark it read'
+    ,'设备重启后清空': 'Cleared on reboot'
+    ,'搜索号码或内容': 'Search number or text'
+    ,'全部已读': 'Mark all read'
+    ,'短信': 'SMS'
+    ,'来电': 'Calls'
+    ,'未读': 'Unread'
+    ,'暂无消息': 'No messages yet'
+    ,'未知号码': 'Unknown number'
+    ,'时间未同步': 'Time not synced'
+    ,'黑名单拦截': 'Blocked'
+    ,'远程命令': 'Remote command'
+    ,'已转发': 'Forwarded'
+    ,'未转发': 'Not forwarded'
+    ,'已推送提醒': 'Alert sent'
+    ,'未推送提醒': 'No alert'
+    ,'转发状态': 'Forwarding'
+    ,'通道数量': 'Channels'
+    ,'（空短信）': '(empty SMS)'
+    ,'清空': 'Clear'
+    ,'复制号码': 'Copy number'
+    ,'关闭': 'Close'
+    ,'清空消息记录': 'Clear messages'
+    ,'只清空设备内存里的最近记录，不影响短信转发和配置。确定清空？': 'Only the recent in-memory records are cleared; SMS forwarding and settings are untouched. Clear now?'
+    ,'来电号码：': 'Call from: '
   };
   /* 拼接出来的短片段：按长度从长到短替换 */
   var I18N_FRAG = [
@@ -2726,6 +2972,10 @@ jsQR 1.4.0 — https://github.com/cozmo/jsQR — Apache License 2.0
     ,['下次 ', 'Next ']
     ,[' 天', ' d']
     ,[' 秒', ' s']
+    ,['已转发 · ', 'Forwarded · ']
+    ,['已转发', 'Forwarded']
+    ,['未转发', 'Not forwarded']
+    ,['昨天 ', 'Yesterday ']
   ];
   function langMode(){
     var v = LS.getItem(LANG_KEY);
@@ -2932,6 +3182,31 @@ jsQR 1.4.0 — https://github.com/cozmo/jsQR — Apache License 2.0
     $('operMode').addEventListener('change', syncOperatorForm);
     $('netMode').addEventListener('change', syncNetForm);
     $('mailEnable').addEventListener('change', syncMailForm);
+    $('ibList').addEventListener('click', function(e){
+      var row = ibUp(e.target, 'msg');
+      if (row) ibOpen(row.getAttribute('data-key'));
+    });
+    $('ibTabs').addEventListener('click', function(e){
+      var b = e.target;
+      while (b && b !== this && b.tagName !== 'BUTTON') b = b.parentNode;
+      if (!b || b.tagName !== 'BUTTON') return;
+      IB.tab = b.getAttribute('data-tab');
+      var kids = $('ibTabs').children;
+      for (var i = 0; i < kids.length; i++) kids[i].classList.toggle('on', kids[i] === b);
+      renderInbox();
+    });
+    $('ibSearch').addEventListener('input', function(){ IB.q = this.value; renderInbox(); });
+    $('ibReadAll').addEventListener('click', function(){ ibPost('action=read'); });
+    $('ibClear').addEventListener('click', function(){
+      confirmDlg('清空消息记录', '只清空设备内存里的最近记录，不影响短信转发和配置。确定清空？', '清空', '取消', 'btn danger', 'btn pri')
+        .then(function(ok){ if (ok) ibPost('action=clear'); });
+    });
+    $('ibdClose').addEventListener('click', ibClose);
+    $('ibMask').addEventListener('click', ibClose);
+    $('ibdCopy').addEventListener('click', function(){
+      var who = $('ibdWho').textContent || '';
+      copyText(who, function(){ toast('已复制 ' + who, 'ok'); });
+    });
     $('mailTest').addEventListener('click', function(){ mailTest(this); });
     $('taskAdd').addEventListener('click', function(){ openTaskEditor(-1); });
     $('taskCancelBtn').addEventListener('click', function(){ $('taskEditor').style.display = 'none'; });
@@ -2982,7 +3257,9 @@ jsQR 1.4.0 — https://github.com/cozmo/jsQR — Apache License 2.0
     smsMeta();
     go((location.hash || '').replace('#', '') || 'overview');
     loadStatus().then(otaAutoCheck); loadConfig(); loadTasks(); refreshLogs(true);
+    loadInbox();
     setInterval(function(){ if (!document.hidden) loadStatus(); }, 8000);
+    setInterval(function(){ if (!document.hidden && S.page === 'inbox') loadInbox(); }, 8000);
     setInterval(function(){ refreshLogs(false); }, 3000);
     setInterval(function(){
       if (S.status.uptime_s != null) { S.status.uptime_s++; $('vUp').textContent = fmtUp(S.status.uptime_s); }

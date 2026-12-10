@@ -70,6 +70,7 @@ esp_err_t handler_root(httpd_req_t *req);
 esp_err_t handler_push_test(httpd_req_t *req);
 esp_err_t handler_mail_test(httpd_req_t *req);
 esp_err_t handler_tasks(httpd_req_t *req);
+esp_err_t handler_inbox(httpd_req_t *req);
 esp_err_t handler_save(httpd_req_t *req);
 esp_err_t handler_log(httpd_req_t *req);
 esp_err_t handler_status(httpd_req_t *req);

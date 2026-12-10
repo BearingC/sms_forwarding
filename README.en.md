@@ -60,6 +60,7 @@ Dark / light / follow-system themes.
 |---|---|
 | **Push channels** | Email + POST JSON / GET / Bark / DingTalk / Feishu / PushPlus / ServerChan / Gotify / Telegram / custom template; 5 slots by default, up to 50, each can be enabled, disabled and tested individually |
 | **Long SMS** | PDU-mode decoding; multipart messages are reassembled within 30 s; CJK text stays intact |
+| **Message center** | See recent SMS and calls right in the web UI: sender, time, full text, how many channels it went to, whether it was blocked, whether a call alert was pushed, unread markers and open-to-read; kept in RAM only and cleared on reboot |
 | **Blacklist** | Filter verification-code floods and spam by sender |
 | **Remote commands** | Text `SMS:number:content` from the admin number to send an SMS, `RESET` to reboot, `RESETPASS` to reset the web password and push the new one |
 | **Keep-alive** | Ping or fetch a URL from the modem (10 bytes by default) to spend a minimum of balance |

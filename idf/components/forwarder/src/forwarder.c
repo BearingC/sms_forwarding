@@ -11,6 +11,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"
 #include "freertos/task.h"
+#include "inbox/inbox.h"
 #include "modem/modem.h"
 #include "modem/sms_assembler.h"
 #include "notify/notify.h"
@@ -126,6 +127,20 @@ static void handle_admin_command(const char *sender, const char *text)
     log_line("未知命令: %s", cmd);
 }
 
+/** 当前会收到这条短信的通道数（邮件算 1 个），只用于网页上显示"转发到几个通道"。 */
+static int active_channel_count(void)
+{
+    app_config_t *cfg = config_lock();
+    int n = config_mail_active(cfg) ? 1 : 0;
+    for (int i = 0; i < cfg->channel_count; i++) {
+        if (config_push_channel_valid(&cfg->channels[i])) {
+            n++;
+        }
+    }
+    config_unlock();
+    return n;
+}
+
 static void forwarder_task(void *arg)
 {
     (void)arg;
@@ -147,6 +162,7 @@ static void forwarder_task(void *arg)
 
         if (config_sender_blocked(ev->sender)) {
             log_line("发送者在号码黑名单中，忽略该短信");
+            inbox_add_sms(ev->sender, ev->text, 0, true, false);
             continue;
         }
 
@@ -157,12 +173,16 @@ static void forwarder_task(void *arg)
             if (util_starts_with(trimmed, "SMS:") || util_equals_ci(trimmed, "RESET") ||
                 util_equals_ci(trimmed, "RESETPASS") || util_equals_ci(trimmed, "CALLON") ||
                 util_equals_ci(trimmed, "CALLOFF")) {
+                inbox_add_sms(ev->sender, ev->text, 0, false, true);
                 handle_admin_command(ev->sender, ev->text);
                 continue;
             }
         }
 
+        /* 先算出通道数（要拿配置锁），再转发，最后记账，避免持锁调用通知 */
+        int channels = active_channel_count();
         notify_sms(ev->sender, ev->text, ev->timestamp);
+        inbox_add_sms(ev->sender, ev->text, channels, false, false);
     }
 }
 
@@ -186,12 +206,15 @@ static void on_call_event(const char *number)
     bool enabled = cfg->call_notify;
     config_unlock();
 
+    /* 不管提醒开没开都记一条，网页「消息」页要看得到未接来电 */
+    inbox_add_call(number ? number : "", enabled);
+
     if (!enabled) {
-        log_line("来电提醒已关闭，忽略来电：%s", number[0] ? number : "未知号码");
+        log_line("来电提醒已关闭，忽略来电：%s", (number && number[0]) ? number : "未知号码");
         return;
     }
 
-    const char *num = number[0] ? number : "未知号码";
+    const char *num = (number && number[0]) ? number : "未知号码";
     log_line("来电提醒：号码 %s", num);
     char body[96];
     snprintf(body, sizeof(body), "来电号码：%s", num);
@@ -200,6 +223,7 @@ static void on_call_event(const char *number)
 
 void forwarder_init(void)
 {
+    inbox_init();
     s_queue = xQueueCreate(FWD_QUEUE_DEPTH, sizeof(sms_event_t));
     if (!s_queue) {
         log_line("转发队列创建失败");

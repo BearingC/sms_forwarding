@@ -224,12 +224,24 @@ POST JSON 多一个 `self_phone` 字段，GET 多一个 `self_phone` 查询参�
 
 短信策略层，唯一知道“业务规则”的地方：
 
+0. 收到的短信先记进 `inbox`（黑名单拦截、管理员命令也记，网页「消息」页看得到）；
 1. 黑名单命中 → 丢弃（支持 `+86` 前缀差异）；
 2. 管理员号码 + `SMS:号码:内容` → 发短信并回执邮件；
 3. 管理员号码 + `RESET` → 邮件通知 → 等待通知队列 → 硬重启模组 → 整机重启；
 4. 管理员号码 + `RESETPASS` → 后台账号密码恢复默认（admin/admin123）并写入 NVS →
    `notify_system()` 发到所有已启用通道，正文带默认账号密码与设备地址，等待通知队列后返回；
 5. 其它 → `notify_sms()`。
+
+## inbox（最近消息）
+
+网页「消息」页的数据源，纯内存、不落盘：
+
+- 固定环形缓冲：16 条短信（`24B` 号码 + `120B` 正文 + 时间/通道数/标志）+ 8 个来电，约 3 KB `.bss`；
+- 只读展示用的旁路记录，**任何写失败都不影响转发**：先算通道数、再 `notify_sms()`、最后记账；
+- 互斥量保护（forwarder 任务写、httpd 任务读），文本按 UTF-8 边界截断，避免半个汉字；
+- 时间取 `time(NULL)`，NTP 未同步时记 `0`，前端显示「时间未同步」；
+- 管理员命令短信标 `cmd`（不转发），黑名单短信标 `blocked`，未读按条记、可按 `id` 或全部标已读；
+- `inbox_init()` 在 `forwarder_init()` 里调用一次；掉电/重启即清空，不需要迁移 NVS。
 
 ## sched（定时任务）
 
@@ -286,7 +298,8 @@ POST JSON 多一个 `self_phone` 字段，GET 多一个 `self_phone` 查询参�
   - `web_modem_api.c`：保号 Ping/HTTP、飞行模式、模组重启、网络自检；
   - `web_sys_api.c`：重连 WiFi/重启、推送与邮件测试、定时任务；
   - `web_ota_api.c`：升级状态与上传；`web_esim_api.c`：eSIM 启停/删除/APDU 透传；
-- `web_server_start()`：80 端口，Basic 认证，5 个 socket，LRU 清理，`max_uri_handlers = 40`（当前注册 34 条）；
+  - `web_inbox_api.c`：最近短信/来电（`/inbox` 查询、标已读、清空）；
+- `web_server_start()`：80 端口，Basic 认证，5 个 socket，LRU 清理，`max_uri_handlers = 40`（当前注册 36 条）；
 - 首页：读取 `EMBED_TXTFILES` 内嵌的 `web/index.html`，替换 17 个 `%KEY%` 占位符，
   推送通道表单片段动态生成，按 2KB 分块发送；
 - 长耗时接口用 `httpd_req_async_handler_begin()` 转独立任务，响应完成后
@@ -307,6 +320,7 @@ POST JSON 多一个 `self_phone` 字段，GET 多一个 `self_phone` 查询参�
 |---|---|
 | 表单初值 | GET /config |
 | 状态卡片 | GET /status（8 秒轮询，页面隐藏时暂停） |
+| 消息列表 | GET /inbox（切到该页时拉一次，之后 8 秒轮询；标已读/清空走 POST /inbox） |
 | 日志 | GET /log（3 秒轮询，内容未变不重建 DOM） |
 
 交互约定（避免按钮/标签/开关混用）：

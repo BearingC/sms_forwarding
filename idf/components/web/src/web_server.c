@@ -966,6 +966,8 @@ esp_err_t web_server_start(void)
     register_uri(s_server, "/mail_test", HTTP_POST, handler_mail_test);
     register_uri(s_server, "/tasks", HTTP_GET, handler_tasks);
     register_uri(s_server, "/tasks", HTTP_POST, handler_tasks);
+    register_uri(s_server, "/inbox", HTTP_GET, handler_inbox);
+    register_uri(s_server, "/inbox", HTTP_POST, handler_inbox);
     register_uri(s_server, "/modem", HTTP_GET, handler_modem);
     register_uri(s_server, "/modem", HTTP_POST, handler_modem);
     register_uri(s_server, "/wifi", HTTP_GET, handler_wifi);
