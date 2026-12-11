@@ -454,17 +454,28 @@ bool push_channel_needs_time(const push_channel_t *channel)
 void push_send_all_filtered(const char *title, const char *message, const char *timestamp,
                             bool is_notice, push_time_filter_t filter)
 {
-    app_config_t *cfg = config_lock();
-    int total = cfg->channel_count;
-    push_channel_t *snap = calloc((size_t)(total > 0 ? total : 1), sizeof(push_channel_t));
-    if (!snap) {
-        config_unlock();
+    /* 逐个通道拷贝、逐个发送：以前这里把整张通道表 calloc 一份快照
+     * （每个通道 600 字节，10 个通道就要 6 KB 连续内存），堆碎片一多就分配失败，
+     * 日志里全是「内存不足，跳过推送」。改成只借一个通道大小的缓冲区复用，
+     * 不挑碎片，多通道时也不会因为这一份快照把内存顶穿。
+     * 缓冲区放堆上而不是栈上：TLS 握手已经吃掉不少 notify 任务的栈。 */
+    push_channel_t *ch = malloc(sizeof(*ch));
+    if (!ch) {
         log_line("内存不足，跳过推送");
         return;
     }
-    int count = 0;
-    for (int i = 0; i < total; i++) {
-        const push_channel_t *ch = &cfg->channels[i];
+    int sent = 0;
+    for (int i = 0;; i++) {
+        bool have = false;
+        app_config_t *cfg = config_lock();
+        if (i < cfg->channel_count) {
+            *ch = cfg->channels[i];
+            have = true;
+        }
+        config_unlock();
+        if (!have) {
+            break;
+        }
         if (!config_push_channel_valid(ch)) {
             continue;
         }
@@ -473,24 +484,20 @@ void push_send_all_filtered(const char *title, const char *message, const char *
             (filter == PUSH_FILTER_TIME_DEPENDENT && !needs_time)) {
             continue;
         }
-        snap[count++] = *ch;
+        sent++;
+        if (sent == 1) {
+            log_line("=== 开始多通道推送（%s）===", is_notice ? "系统通知" : "短信");
+        }
+        push_send_channel(ch, title, message, timestamp, is_notice);
+        vTaskDelay(pdMS_TO_TICKS(100));
     }
-    config_unlock();
+    free(ch);
 
-    if (count == 0) {
-        free(snap);
+    if (sent == 0) {
         log_line("没有符合条件的推送通道");
         return;
     }
-
-    log_line("=== 开始多通道推送（%d 个，%s）===", count,
-             is_notice ? "系统通知" : "短信");
-    for (int i = 0; i < count; i++) {
-        push_send_channel(&snap[i], title, message, timestamp, is_notice);
-        vTaskDelay(pdMS_TO_TICKS(100));
-    }
-    log_line("=== 多通道推送完成 ===");
-    free(snap);
+    log_line("=== 多通道推送完成（%d 个通道）===", sent);
 }
 
 void push_send_all(const char *title, const char *message, const char *timestamp, bool is_notice)

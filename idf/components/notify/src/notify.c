@@ -13,7 +13,10 @@
 #include "notify/email.h"
 #include "notify/push.h"
 
-#define NOTIFY_QUEUE_DEPTH 4
+/* 每个 job 约 4KB（正文 2KB + 短信原文 1.6KB），队列本身是常驻堆内存：
+ * 深度 4 要占 16KB，深度 3 只占 12KB。短信是逐条处理的，三条在排队足够扛住
+ * 验证码突刺；再多也只是把同一时刻的内存峰值抬高，反而更容易在多通道推送时分配失败。 */
+#define NOTIFY_QUEUE_DEPTH 3
 #define NOTIFY_SUBJECT_MAX 200
 #define NOTIFY_BODY_MAX 2048
 #define NOTIFY_SENDER_MAX 64

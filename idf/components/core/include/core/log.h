@@ -13,9 +13,10 @@
 
 #include "core/sbuf.h"
 
-#define LOG_RING_LINES 200
-/* 单行上限 192 字节：200 × 192 = 37.5 KB，比 256 省 12.5 KB 静态内存。
- * 日志页还是 200 行，只有超长的 AT 应答会被截断（本来也超过一屏宽度）。 */
+#define LOG_RING_LINES 150
+/* 单行上限 192 字节：150 × 192 = 28 KB（原来 200 行是 37.5 KB）。
+ * 少留 50 行换来 9 KB 堆内存，多通道推送时正是这些余量最有用；
+ * 日志页仍是最近 150 行，足够看一次短信/切卡的全过程。 */
 #define LOG_LINE_MAX 192
 
 void log_init(void);

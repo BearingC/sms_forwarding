@@ -105,6 +105,7 @@ esim_err_t esim_channel_open(const char *aid_hex, int *channel)
     int ch = -1;
     bool busy = false;
     bool no_sim = false;
+    bool not_allowed = false;
     for (int attempt = 0; attempt < 2 && ch <= 0; attempt++) {
         if (attempt) {
             /* AT+CCHC 之后模组会补一条 "+CCHC" 主动上报，偶尔正好撞进下一次
@@ -122,6 +123,12 @@ esim_err_t esim_channel_open(const char *aid_hex, int *channel)
         if (strstr(line, "CME ERROR: 10")) {
             no_sim = true;
         }
+        if (strstr(line, "CME ERROR: 3")) {
+            /* 3 = operation not allowed：卡上没有这个 AID 的应用。
+             * 第三方「可插拔 eSIM」卡（如 Xesim X2）只给自己的 App/STK 用，
+             * 不开放标准 ISD-R，换固件也打不开，直接说清楚免得当成设备坏了。 */
+            not_allowed = true;
+        }
     }
     free(line);
     if (ch <= 0) {
@@ -135,6 +142,10 @@ esim_err_t esim_channel_open(const char *aid_hex, int *channel)
         }
         if (no_sim) {
             return fail(ESIM_ERR_UNSUPPORTED, "模组读不到 SIM 卡，请检查卡片或重启模组");
+        }
+        if (not_allowed) {
+            return fail(ESIM_ERR_UNSUPPORTED,
+                        "这张卡不开放 eSIM 管理接口（CME 3），只能用厂商 App / STK 菜单切卡");
         }
         return fail(ESIM_ERR_UNSUPPORTED,
                     "打不开 eUICC 的逻辑通道（可能没插 eSIM，或模组不支持该卡）");
